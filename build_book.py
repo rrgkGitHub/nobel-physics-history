@@ -17,8 +17,30 @@ VOLUME_TITLES = {
 }
 
 
+def protect_math_blocks(md_text: str) -> tuple[str, list[str]]:
+    # 先保护多行/单行 $$...$$ 与行内 $...$，避免 Markdown 解析器误伤下标 _ 或强调符号 *
+    placeholders: list[str] = []
+    math_pattern = re.compile(
+        r"(\$\$[\s\S]*?\$\$|\$(?!\$)(?:\\.|[^$\n])+?\$(?!\$))",
+    )
+
+    def _save_math(match: re.Match) -> str:
+        idx = len(placeholders)
+        placeholders.append(match.group(1))
+        return f"MATHPLACEHOLDER{idx}ENDMATH"
+
+    protected = math_pattern.sub(_save_math, md_text)
+    return protected, placeholders
+
+
+def restore_math_blocks(html_text: str, placeholders: list[str]) -> str:
+    for idx, raw_math in enumerate(placeholders):
+        token = f"MATHPLACEHOLDER{idx}ENDMATH"
+        html_text = html_text.replace(token, html.escape(raw_math))
+    return html_text
+
+
 def render_mermaid_blocks(html_text: str) -> str:
-    # 将 Markdown 转换后的 ```mermaid 代码块转为前端 Mermaid 可识别的容器
     pattern = re.compile(
         r'<pre><code class="language-mermaid">(.*?)</code></pre>',
         re.DOTALL,
@@ -63,7 +85,10 @@ def build_book() -> None:
         chapter_title = item["chapter_title"]
         out_name = item["out_name"]
         raw_text = item["md_file"].read_text(encoding="utf-8")
-        body_html = markdown.markdown(raw_text, extensions=["extra", "toc"])
+
+        protected_text, math_placeholders = protect_math_blocks(raw_text)
+        body_html = markdown.markdown(protected_text, extensions=["extra", "toc"])
+        body_html = restore_math_blocks(body_html, math_placeholders)
         body_html = render_mermaid_blocks(body_html)
 
         if vol_key not in grouped_links:
@@ -88,7 +113,19 @@ def build_book() -> None:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{html.escape(chapter_title)} - {html.escape(book_title)}</title>
+  <title>{html.escape(chapter_title)} - {html.escape(BOOK_TITLE)}</title>
+  <script>
+    window.MathJax = {{
+      tex: {{
+        inlineMath: [['$', '$'], ['\\\\(', '\\\\)']],
+        displayMath: [['$$', '$$'], ['\\\\[', '\\\\]']]
+      }},
+      svg: {{
+        fontCache: 'global'
+      }}
+    }};
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
   <style>
     body {{ max-width: 780px; margin: 40px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.85; color: #222; }}
     nav.top-nav {{ margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #e5e5e5; }}
@@ -111,7 +148,7 @@ def build_book() -> None:
     {next_html}
   </footer>
   <script type="module">
-    import mermaid from '[https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs](https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs)';
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
     mermaid.initialize({{ startOnLoad: true }});
   </script>
 </body>
@@ -139,7 +176,7 @@ def build_book() -> None:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{html.escape(book_title)}</title>
+  <title>{html.escape(BOOK_TITLE)}</title>
   <style>
     body {{ max-width: 780px; margin: 40px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.8; color: #222; }}
     h1 {{ border-bottom: 1px solid #e5e5e5; padding-bottom: 12px; }}
@@ -150,7 +187,7 @@ def build_book() -> None:
   </style>
 </head>
 <body>
-  <h1>{html.escape(book_title)}</h1>
+  <h1>{html.escape(BOOK_TITLE)}</h1>
   {''.join(toc_blocks)}
 </body>
 </html>"""
