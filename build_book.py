@@ -1,4 +1,5 @@
 import html
+import re
 from collections import defaultdict
 from pathlib import Path
 import markdown
@@ -14,6 +15,20 @@ VOLUME_TITLES = {
     "vol7": "第七卷_诺贝尔物理学奖的制度停颁年份争议与遗珠",
     "vol8": "附录_历届诺贝尔物理学奖完整编年总表",
 }
+
+
+def render_mermaid_blocks(html_text: str) -> str:
+    # 将 Markdown 转换后的 ```mermaid 代码块转为前端 Mermaid 可识别的容器
+    pattern = re.compile(
+        r'<pre><code class="language-mermaid">(.*?)</code></pre>',
+        re.DOTALL,
+    )
+
+    def _replace(match: re.Match) -> str:
+        code_content = html.unescape(match.group(1)).strip()
+        return f'<div class="mermaid">\n{code_content}\n</div>'
+
+    return pattern.sub(_replace, html_text)
 
 
 def build_book() -> None:
@@ -49,6 +64,7 @@ def build_book() -> None:
         out_name = item["out_name"]
         raw_text = item["md_file"].read_text(encoding="utf-8")
         body_html = markdown.markdown(raw_text, extensions=["extra", "toc"])
+        body_html = render_mermaid_blocks(body_html)
 
         if vol_key not in grouped_links:
             volume_order.append(vol_key)
@@ -72,13 +88,14 @@ def build_book() -> None:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{html.escape(chapter_title)} - {html.escape(BOOK_TITLE)}</title>
+  <title>{html.escape(chapter_title)} - {html.escape(book_title)}</title>
   <style>
     body {{ max-width: 780px; margin: 40px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.85; color: #222; }}
     nav.top-nav {{ margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #e5e5e5; }}
     a {{ color: #0969da; text-decoration: none; }}
     a:hover {{ text-decoration: underline; }}
     pre {{ background: #f6f8fa; padding: 14px; overflow-x: auto; border-radius: 6px; }}
+    .mermaid {{ margin: 24px 0; text-align: center; overflow-x: auto; }}
     .chapter-pager {{ display: flex; justify-content: space-between; gap: 16px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #e5e5e5; }}
     .nav-btn {{ display: inline-block; padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa; max-width: 48%; word-break: break-word; }}
     .nav-btn:hover {{ background: #eef2f6; text-decoration: none; }}
@@ -93,6 +110,10 @@ def build_book() -> None:
     {prev_html}
     {next_html}
   </footer>
+  <script type="module">
+    import mermaid from '[https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs](https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs)';
+    mermaid.initialize({{ startOnLoad: true }});
+  </script>
 </body>
 </html>"""
 
@@ -118,7 +139,7 @@ def build_book() -> None:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{html.escape(BOOK_TITLE)}</title>
+  <title>{html.escape(book_title)}</title>
   <style>
     body {{ max-width: 780px; margin: 40px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.8; color: #222; }}
     h1 {{ border-bottom: 1px solid #e5e5e5; padding-bottom: 12px; }}
@@ -129,7 +150,7 @@ def build_book() -> None:
   </style>
 </head>
 <body>
-  <h1>{html.escape(BOOK_TITLE)}</h1>
+  <h1>{html.escape(book_title)}</h1>
   {''.join(toc_blocks)}
 </body>
 </html>"""
