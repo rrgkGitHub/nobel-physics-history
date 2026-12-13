@@ -264,7 +264,7 @@ def build_book() -> None:
     for vol_key in volume_order:
         items_html = "".join(grouped_links[vol_key])
         if vol_key == "_root":
-            toc_blocks.append(f'<section class="vol-card"><h2>其他章节</h2><ul>{items_html}</ul></section>')
+            toc_blocks.append(f'<section class="vol-card"><h2>前言</h2><ul>{items_html}</ul></section>')
         else:
             vol_heading = VOLUME_TITLES.get(vol_key, vol_key)
             toc_blocks.append(f'<section class="vol-card"><h2>{html.escape(vol_heading)}</h2><ul>{items_html}</ul></section>')
