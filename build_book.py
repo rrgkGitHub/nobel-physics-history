@@ -7,7 +7,7 @@ import markdown
 
 BOOK_TITLE = "诺贝尔物理学奖全史（1901–2026）"
 BOOK_SUBTITLE = "从暗室微光到时空涟漪：百年物理群星、实验破局与公式直觉"
-BOOK_AUTHOR = "Willa"  # <-- 在这里修改为你想公开显示的作者署名/笔名
+BOOK_AUTHOR = "开物拾光"  # <-- 在这里修改为你想公开显示的作者署名/笔名
 BOOK_LICENSE = "CC BY-NC-SA 4.0 开源科普读本"
 REPO_URL = "https://github.com/rrgkgithub/my-web-book"
 
