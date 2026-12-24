@@ -22,6 +22,75 @@ VOLUME_TITLES = {
     "vol8": "附录 · 历届诺贝尔物理学奖完整编年总表",
 }
 
+FONT_CONTROL_CSS = """
+    html { font-size: 16px; }
+    .font-controls { display: inline-flex; align-items: center; gap: 6px; }
+    .font-btn {
+      padding: 4px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .font-btn:hover { background: #f1f5f9; }
+    .font-size-label { min-width: 44px; text-align: center; font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; }
+"""
+
+FONT_CONTROL_HEAD_SCRIPT = """
+  <script>
+    (function() {
+      const MIN_SCALE = 80;
+      const MAX_SCALE = 150;
+      const STEP = 10;
+      const STORAGE_KEY = 'nobel_physics_font_scale';
+
+      function getSavedScale() {
+        try {
+          const raw = Number(localStorage.getItem(STORAGE_KEY));
+          if (!Number.isFinite(raw)) return 100;
+          return Math.min(MAX_SCALE, Math.max(MIN_SCALE, raw));
+        } catch (_) {
+          return 100;
+        }
+      }
+
+      function applyFontScale(scale) {
+        const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+        document.documentElement.style.fontSize = (16 * clamped / 100) + 'px';
+        try {
+          localStorage.setItem(STORAGE_KEY, String(clamped));
+        } catch (_) {}
+        document.querySelectorAll('[data-font-scale-label]').forEach(el => {
+          el.textContent = clamped + '%';
+        });
+      }
+
+      window.__bookFontControl = {
+        step(delta) {
+          applyFontScale(getSavedScale() + delta * STEP);
+        },
+        reset() {
+          applyFontScale(100);
+        }
+      };
+
+      applyFontScale(getSavedScale());
+    })();
+  </script>
+"""
+
+FONT_CONTROL_HTML = """
+    <div class="font-controls" role="group" aria-label="调节字体大小">
+      <button type="button" class="font-btn" onclick="window.__bookFontControl.step(-1)" title="缩小字体">A-</button>
+      <span class="font-size-label" data-font-scale-label>100%</span>
+      <button type="button" class="font-btn" onclick="window.__bookFontControl.step(1)" title="放大字体">A+</button>
+      <button type="button" class="font-btn" onclick="window.__bookFontControl.reset()" title="恢复默认字号">重置</button>
+    </div>
+"""
+
 
 def protect_math_blocks(md_text: str) -> tuple[str, list[str]]:
     placeholders: list[str] = []
@@ -90,13 +159,11 @@ def build_cover_svg() -> str:
           <stop offset="100%" stop-color="#d97706"/>
         </linearGradient>
       </defs>
-      <!-- 封面底色与书脊高光 -->
       <rect width="300" height="400" fill="url(#bgGrad)"/>
       <rect x="0" y="0" width="10" height="400" fill="#d97706"/>
       <rect x="10" y="0" width="2" height="400" fill="rgba(255,255,255,0.2)"/>
       <rect x="20" y="16" width="264" height="368" fill="none" stroke="rgba(251,191,36,0.35)" stroke-width="1"/>
 
-      <!-- 装饰性量子轨道与波浪图腾 -->
       <g transform="translate(155, 195)" opacity="0.28">
         <ellipse rx="88" ry="30" fill="none" stroke="#38bdf8" stroke-width="1.2" transform="rotate(-28)"/>
         <ellipse rx="88" ry="30" fill="none" stroke="#fbbf24" stroke-width="1.2" transform="rotate(32)"/>
@@ -106,19 +173,15 @@ def build_cover_svg() -> str:
         <circle cx="-64" cy="22" r="3" fill="#fde68a"/>
       </g>
 
-      <!-- 顶部年份徽标 -->
       <text x="155" y="48" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="sans-serif" letter-spacing="2.5">NOBEL PRIZE IN PHYSICS</text>
       <text x="155" y="66" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace" letter-spacing="2">1901 — 2026</text>
 
-      <!-- 主书名 -->
       <text x="155" y="122" text-anchor="middle" fill="#ffffff" font-size="25" font-weight="bold" font-family="serif, 'Noto Serif SC', SimSun">诺贝尔物理学奖</text>
       <text x="155" y="156" text-anchor="middle" fill="url(#goldGrad)" font-size="28" font-weight="bold" font-family="serif, 'Noto Serif SC', SimSun" letter-spacing="3">全 史</text>
 
-      <!-- 副标题 -->
       <line x1="75" y1="278" x2="235" y2="278" stroke="rgba(251,191,36,0.4)" stroke-width="1"/>
       <text x="155" y="300" text-anchor="middle" fill="#cbd5e1" font-size="11" font-family="sans-serif">百年物理群星 · 实验破局 · 公式直觉</text>
 
-      <!-- 作者署名 -->
       <text x="155" y="352" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="bold" font-family="sans-serif" letter-spacing="1.5">著 / {safe_author}</text>
       <text x="155" y="370" text-anchor="middle" fill="#64748b" font-size="9" font-family="sans-serif">OPEN SCIENCE EDITION</text>
     </svg>
@@ -130,7 +193,6 @@ def build_book() -> None:
     out_dir = Path("public")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 如果你以后在仓库根目录放了自定义封面图 cover.png 或 cover.jpg，会自动复制到 public/ 并优先使用
     custom_cover_name = None
     for candidate in ("cover.png", "cover.jpg", "cover.webp"):
         if Path(candidate).exists():
@@ -201,6 +263,7 @@ def build_book() -> None:
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="{html.escape(BOOK_AUTHOR)}" />
   <title>{html.escape(chapter_title)} - {html.escape(BOOK_TITLE)}</title>
+  {FONT_CONTROL_HEAD_SCRIPT}
   <script>
     window.MathJax = {{
       tex: {{
@@ -214,29 +277,34 @@ def build_book() -> None:
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
   <style>
-    body {{ max-width: 800px; margin: 36px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; line-height: 1.85; color: #1f2937; }}
-    nav.top-nav {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #6b7280; }}
+    {FONT_CONTROL_CSS}
+    body {{ max-width: 800px; margin: 36px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 1rem; line-height: 1.85; color: #1f2937; }}
+    nav.top-nav {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #e5e7eb; font-size: 0.875rem; color: #6b7280; }}
+    .top-nav-right {{ display: flex; align-items: center; gap: 12px; }}
     a {{ color: #0969da; text-decoration: none; }}
     a:hover {{ text-decoration: underline; }}
     h1 {{ font-size: 1.85em; line-height: 1.35; color: #0f172a; margin-bottom: 8px; }}
-    .article-meta {{ font-size: 13px; color: #64748b; margin-bottom: 24px; }}
+    .article-meta {{ font-size: 0.8125rem; color: #64748b; margin-bottom: 24px; }}
     blockquote {{ margin: 18px 0; padding: 12px 18px; background: #f8fafc; border-left: 4px solid #0284c7; border-radius: 0 8px 8px 0; color: #334155; }}
-    table {{ width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; display: block; overflow-x: auto; }}
+    table {{ width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.875rem; display: block; overflow-x: auto; }}
     th, td {{ border: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; }}
     th {{ background: #f1f5f9; font-weight: 600; }}
-    pre {{ background: #f6f8fa; padding: 14px; overflow-x: auto; border-radius: 8px; font-size: 13px; }}
+    pre {{ background: #f6f8fa; padding: 14px; overflow-x: auto; border-radius: 8px; font-size: 0.8125rem; }}
     .mermaid {{ margin: 24px 0; text-align: center; overflow-x: auto; }}
     .chapter-pager {{ display: flex; justify-content: space-between; gap: 16px; margin-top: 44px; padding-top: 20px; border-top: 1px solid #e5e7eb; }}
-    .nav-btn {{ display: inline-block; padding: 10px 14px; border: 1px solid #d0d7de; border-radius: 8px; background: #f8fafc; max-width: 48%; word-break: break-word; font-size: 14px; }}
+    .nav-btn {{ display: inline-block; padding: 10px 14px; border: 1px solid #d0d7de; border-radius: 8px; background: #f8fafc; max-width: 48%; word-break: break-word; font-size: 0.875rem; }}
     .nav-btn:hover {{ background: #eef2f6; text-decoration: none; }}
     .nav-placeholder {{ display: inline-block; width: 48%; }}
-    .site-footer {{ margin-top: 32px; padding-top: 16px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 13px; color: #64748b; }}
+    .site-footer {{ margin-top: 32px; padding-top: 16px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 0.8125rem; color: #64748b; }}
   </style>
 </head>
 <body>
   <nav class="top-nav">
     <a href="index.html">← 返回全书总目录</a>
-    <span>{html.escape(vol_label)}</span>
+    <div class="top-nav-right">
+      <span>{html.escape(vol_label)}</span>
+      {FONT_CONTROL_HTML}
+    </div>
   </nav>
   <h1>{html.escape(chapter_title)}</h1>
   <div class="article-meta">作者：{html.escape(BOOK_AUTHOR)} ｜ 出自《{html.escape(BOOK_TITLE)}》</div>
@@ -272,7 +340,6 @@ def build_book() -> None:
     if not toc_blocks:
         toc_blocks.append("<p>尚未检测到 chapters/ 下的 .md 章节文件。</p>")
 
-    # 封面渲染：如果仓库根目录上传了 cover.png/jpg 则直接显示图片，否则渲染内嵌精美 SVG 封面
     if custom_cover_name:
         cover_visual_html = f'<img src="{html.escape(custom_cover_name)}" alt="{html.escape(BOOK_TITLE)} 封面" style="width:100%;height:100%;object-fit:cover;border-radius:8px;display:block;" />'
     else:
@@ -291,8 +358,11 @@ def build_book() -> None:
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="{html.escape(BOOK_AUTHOR)}" />
   <title>{html.escape(BOOK_TITLE)} - {html.escape(BOOK_AUTHOR)}</title>
+  {FONT_CONTROL_HEAD_SCRIPT}
   <style>
-    body {{ max-width: 860px; margin: 36px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; line-height: 1.8; color: #1f2937; background: #f8fafc; }}
+    {FONT_CONTROL_CSS}
+    body {{ max-width: 860px; margin: 36px auto; padding: 0 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 1rem; line-height: 1.8; color: #1f2937; background: #f8fafc; }}
+    .index-toolbar {{ display: flex; justify-content: flex-end; margin-bottom: 14px; }}
     .hero-card {{
       display: flex;
       flex-wrap: wrap;
@@ -313,25 +383,28 @@ def build_book() -> None:
       border-radius: 6px 12px 12px 6px;
     }}
     .hero-info {{ flex: 1; min-width: 250px; }}
-    .hero-badge {{ display: inline-block; font-size: 12px; color: #fbbf24; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); padding: 2px 10px; border-radius: 999px; margin-bottom: 12px; }}
-    .hero-info h1 {{ margin: 0 0 8px 0; font-size: 28px; line-height: 1.3; color: #ffffff; border: none; }}
-    .hero-sub {{ font-size: 15px; color: #94a3b8; margin-bottom: 14px; }}
-    .hero-author {{ font-size: 15px; color: #fde68a; font-weight: 600; margin-bottom: 14px; }}
-    .hero-desc {{ font-size: 14px; line-height: 1.75; color: #cbd5e1; margin-bottom: 22px; }}
+    .hero-badge {{ display: inline-block; font-size: 0.75rem; color: #fbbf24; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); padding: 2px 10px; border-radius: 999px; margin-bottom: 12px; }}
+    .hero-info h1 {{ margin: 0 0 8px 0; font-size: 1.75rem; line-height: 1.3; color: #ffffff; border: none; }}
+    .hero-sub {{ font-size: 0.9375rem; color: #94a3b8; margin-bottom: 14px; }}
+    .hero-author {{ font-size: 0.9375rem; color: #fde68a; font-weight: 600; margin-bottom: 14px; }}
+    .hero-desc {{ font-size: 0.875rem; line-height: 1.75; color: #cbd5e1; margin-bottom: 22px; }}
     .hero-actions {{ display: flex; flex-wrap: wrap; gap: 12px; }}
-    .btn-primary {{ background: #f59e0b; color: #0f172a; padding: 10px 20px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 14px; }}
+    .btn-primary {{ background: #f59e0b; color: #0f172a; padding: 10px 20px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.875rem; }}
     .btn-primary:hover {{ background: #fbbf24; text-decoration: none; }}
-    .btn-secondary {{ background: rgba(255, 255, 255, 0.1); color: #f8fafc; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-size: 14px; border: 1px solid rgba(255, 255, 255, 0.22); }}
+    .btn-secondary {{ background: rgba(255, 255, 255, 0.1); color: #f8fafc; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-size: 0.875rem; border: 1px solid rgba(255, 255, 255, 0.22); }}
     .btn-secondary:hover {{ background: rgba(255, 255, 255, 0.18); text-decoration: none; }}
     .vol-card {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px 26px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03); }}
     .vol-card h2 {{ margin: 0 0 12px 0; font-size: 1.18em; color: #0f172a; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }}
     .vol-card ul {{ margin: 0; padding-left: 20px; line-height: 2.1; }}
     a {{ color: #0969da; text-decoration: none; }}
     a:hover {{ text-decoration: underline; }}
-    .home-footer {{ text-align: center; font-size: 13px; color: #64748b; margin-top: 36px; padding-bottom: 20px; }}
+    .home-footer {{ text-align: center; font-size: 0.8125rem; color: #64748b; margin-top: 36px; padding-bottom: 20px; }}
   </style>
 </head>
 <body>
+  <div class="index-toolbar">
+    {FONT_CONTROL_HTML}
+  </div>
   <header class="hero-card">
     <div class="cover-box">{cover_visual_html}</div>
     <div class="hero-info">
